@@ -82,7 +82,6 @@ summary{cursor:pointer;color:var(--soft);line-height:44px}
   </details>
 </main>
 <div id="toast" role="status" hidden><span></span><button>Annuler</button></div>
-<script src="idees.js"></script>
 <script>
 {
 const KEY='bac', $=id=>document.getElementById(id), AZ=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
@@ -95,11 +94,8 @@ const clean=s=>s.trim().replace(/\s+/g,' ');
 const plural=n=>n+(n>1?' réponses':' réponse');
 const texts=a=>Array.isArray(a)&&a.every(w=>typeof w==='string');
 const valid=d=>Array.isArray(d)&&d.every(c=>c&&typeof c.name==='string'&&texts(c.words)&&(!c.more||texts(c.more)));
-// Les réponses proposées se retrouvent par le nom de la catégorie, au singulier ou au pluriel.
-const key=s=>norm(s).split(' ').map(w=>w.replace(/s$/,'')).join(' ');
-const ideas=new Map(Object.entries(typeof IDEES==='undefined'?{}:IDEES).map(([n,t])=>[key(n),t.split(/[,\n]/).map(clean).filter(Boolean)]));
-// Tout ce que montre l'onglet Liste : propositions, réponses des autres onglets (words) et ajouts faits dans la liste (more).
-const all=c=>{const seen=new Set();return sort([...c.words,...(c.more||[]),...(ideas.get(key(c.name))||[])].filter(w=>!seen.has(norm(w))&&seen.add(norm(w))))};
+// Tout ce que montre l'onglet Liste : réponses des autres onglets (words) et ajouts faits dans la liste (more).
+const all=c=>{const seen=new Set();return sort([...c.words,...(c.more||[])].filter(w=>!seen.has(norm(w))&&seen.add(norm(w))))};
 
 const load=()=>{
   try{const d=JSON.parse(localStorage.getItem(KEY));if(valid(d))return d}catch{}
