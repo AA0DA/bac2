@@ -42,6 +42,26 @@ h2.name{font-size:36px}
 .line{list-style:none;margin:0;padding:10px 0;flex:1 0 100%;columns:4 135px;column-gap:20px}
 .line li{break-inside:avoid;padding:3px 0 3px 12px;text-indent:-12px;line-height:1.4;overflow-wrap:anywhere}
 .line .x{min-height:0;padding:0 8px;text-indent:0;line-height:1.4;color:var(--soft)}
+.opts{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;margin:20px 0}
+.opts label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.opts input{width:20px;height:20px;margin:0;accent-color:var(--red)}
+select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;height:44px;padding:0 10px}
+.main{background:var(--red);color:var(--on);font-weight:600;padding:0 22px}
+.main:hover{background:var(--red);filter:brightness(1.1)}
+.stage{display:flex;align-items:center;gap:24px;margin:24px 0 20px}
+.reel{flex:none;width:132px;height:132px;overflow:hidden;border-radius:20px;background:var(--red);color:var(--on);font-size:88px;font-weight:700;line-height:132px;text-align:center}
+.reel div{will-change:transform}
+.reel span{display:block;height:132px}
+.pop{animation:pop .45s ease-out}
+@keyframes pop{40%{transform:scale(1.14) rotate(-3deg)}70%{transform:scale(.97)}}
+.big{font-size:32px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.late{color:var(--red)}
+.soft{color:var(--soft)}
+.res{line-height:1.5;padding:10px 0;overflow-wrap:anywhere}
+.res p{margin:0}
+.res button{border:1px solid var(--line);margin-top:8px}
+.bad{color:var(--red);font-weight:600}.good{font-weight:600}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}}
 #manage{border-top:1px solid var(--line);margin:28px 0 100px;padding-top:12px}
 summary{cursor:pointer;color:var(--soft);line-height:44px}
 .cat{display:flex;gap:4px;max-width:520px}.cat input{flex:1}
@@ -58,7 +78,7 @@ summary{cursor:pointer;color:var(--soft);line-height:44px}
 <header>
   <h1>Mon baccalauréat</h1>
   <div class="tabs">
-    <button id="byL">Par lettre</button><button id="byC">Par catégorie</button><button id="byT">Liste</button>
+    <button id="byL">Par lettre</button><button id="byC">Par catégorie</button><button id="byT">Liste</button><button id="byG">Jeu</button>
   </div>
   <input id="q" type="search" placeholder="Rechercher" aria-label="Rechercher une réponse">
 </header>
@@ -71,7 +91,7 @@ summary{cursor:pointer;color:var(--soft);line-height:44px}
     <div id="cats"></div>
     <div class="cat"><input id="newCat" placeholder="Nouvelle catégorie" aria-label="Nouvelle catégorie"></div>
     <div class="save"><button id="exp">Télécharger une sauvegarde</button><button id="imp">Charger une sauvegarde</button><input id="file" type="file" accept=".json,application/json" hidden></div>
-    <p>Vos réponses sont enregistrées dans ce navigateur, sur cet appareil. La sauvegarde sert à les conserver ou à les transférer ailleurs. En charger une ajoute ses réponses aux vôtres.</p>
+    <p>Tes réponses sont enregistrées dans ce navigateur, sur cet appareil. La sauvegarde sert à les conserver ou à les transférer ailleurs. En charger une ajoute ses réponses aux tiennes.</p>
   </details>
 </main>
 <div id="toast" role="status" hidden><span></span><button>Annuler</button></div>
@@ -174,22 +194,148 @@ function line(c,words){
   return[el('ul',{className:'line'},...words.map(w=>el('li',{},w,...(mine.has(w)?[el('button',{className:'x',textContent:'×',ariaLabel:'Supprimer '+w,onclick(){
     const old=JSON.stringify(data);c.more=c.more.filter(o=>o!==w);if(save())toast(`« ${w} » supprimé`,old);draw()}})]:[]))))];
 }
+
+// ---------- Jeu ----------
+const RARE='KQWXYZ', GKEY='bac-jeu', TIMES=[[0,'Sans limite'],[60,'1 minute'],[120,'2 minutes'],[180,'3 minutes']];
+let game={phase:'idle',rare:false,time:120,past:[]};
+try{const g=JSON.parse(localStorage.getItem(GKEY));if(g&&Array.isArray(g.past)&&(g.phase==='idle'||Array.isArray(g.rows)))game=g;if(game.phase==='spin')game.phase='idle'}catch{}
+const saveGame=()=>{try{localStorage.setItem(GKEY,JSON.stringify(game))}catch{}};
+
+// Le mot tel quel, et sans son article : « une abeille » compte pour A, « Le Havre » pour L et pour H.
+const forms=s=>[...new Set([s,s.replace(/^(?:(?:le|la|les|un|une|des|du)\s+|l['’]\s*)/i,'')])];
+const plain=s=>norm(s).replace(/[^a-z0-9]/g,'');
+// Écriture simplifiée « comme ça se prononce » : éléphant et éléfan donnent la même chose.
+const sound=s=>plain(s).replace(/ph/g,'f').replace(/sch|sh|ch/g,'$').replace(/h/g,'').replace(/oe/g,'e').replace(/ill(?=[aou])/g,'i').replace(/eau|au/g,'o')
+  .replace(/(?:ain|ein|aim|in|im|yn|ym)(?![aeiouynm])/g,'1').replace(/(?:an|en|am|em)(?![aeiouynm])/g,'2').replace(/ai|ei|ay|ey/g,'e')
+  .replace(/y/g,'i').replace(/c(?=[ei])/g,'s').replace(/qu|q|c/g,'k').replace(/ge(?=[ao])/g,'j').replace(/g(?=[ei])/g,'j').replace(/z(?=.)/g,'s')
+  .replace(/(.)\1+/g,'$1').replace(/(?:er|ez)$/,'3').replace(/[tdspxze]+$/,'');
+// Nombre de fautes de frappe entre deux mots (lettre en trop, oubliée, changée ou inversée).
+function typos(a,b){
+  const m=[...Array(a.length+1)].map((_,i)=>[i]);for(let j=1;j<=b.length;j++)m[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){
+    m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]!==b[j-1]));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])m[i][j]=Math.min(m[i][j],m[i-2][j-2]+1);
+  }
+  return m[a.length][b.length];
+}
+const starts=(s,l)=>forms(s).filter(f=>letter(f)===l);
+// Cherche la réponse dans les listes de la catégorie : {word, exact} ou null.
+function match(text,words,l){
+  let best=null,score=9;
+  for(const w of words)for(const f of starts(w,l))for(const t of starts(text,l)){
+    const a=plain(t),b=plain(f),n=Math.min(a.length,b.length),max=n<4?0:n<8?1:n<12?2:3,d=typos(a,b),x=sound(t);
+    const s=d<=max?d:x.length>2&&x===sound(f)?1.5:9;
+    if(s<score){score=s;best={word:w,exact:!s}}
+  }
+  return best;
+}
+const catOf=name=>data.find(c=>c.name===name);
+const verdict=(name,text)=>{
+  if(!text)return{name,text,ok:false,why:'empty'};
+  if(!starts(text,game.letter).length)return{name,text,ok:false,why:'letter'};
+  const c=catOf(name),m=c&&match(text,all(c),game.letter);
+  return m?{name,text,ok:true,word:m.word,why:m.exact?'exact':'near'}:{name,text,ok:false,why:'unknown'};
+};
+
+let spinning;
+function play(){
+  const pool=AZ.filter(l=>game.rare||!RARE.includes(l));
+  let left=pool.filter(l=>!game.past.includes(l));
+  // Toutes les lettres sont passées : on recommence, sans retomber sur la dernière.
+  if(!left.length){left=pool.filter(l=>l!==game.letter);game.past=[]}
+  game.letter=left[Math.floor(Math.random()*left.length)];game.past.push(game.letter);
+  game.rows=data.map(c=>({name:c.name,text:''}));game.phase='spin';saveGame();draw();
+  const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  clearTimeout(spinning);
+  spinning=setTimeout(()=>{
+    game.phase='play';game.end=game.time?Date.now()+game.time*1000:0;saveGame();
+    if(mode==='G'){draw();$('list').querySelector('.reel').classList.add('pop');$('list').querySelector('.one')?.focus()}
+  },calm?300:2700);
+}
+function finish(){
+  if(game.phase!=='play')return;
+  game.phase='done';game.rows=game.rows.map(r=>verdict(r.name,clean(r.text)));saveGame();
+  if(mode==='G'){draw();scrollTo(0,0)}
+}
+const remain=()=>Math.max(0,Math.ceil((game.end-Date.now())/1000));
+function tick(){
+  if(game.phase!=='play'||!game.end)return;
+  const s=remain(),c=$('clock');
+  if(c){c.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');c.classList.toggle('late',s<=10)}
+  if(!s)finish();
+}
+setInterval(tick,250);
+
+function reel(){
+  if(game.phase!=='spin')return el('div',{className:'reel'},el('div',{},el('span',{textContent:game.phase==='idle'?'?':game.letter})));
+  const pool=AZ.filter(l=>game.rare||!RARE.includes(l)),n=28;
+  const strip=el('div',{},...Array.from({length:n},(_,i)=>el('span',{textContent:i===n-1?game.letter:pool[(i*7+3)%pool.length]})));
+  strip.animate([{transform:'translateY(0)'},{transform:`translateY(-${(n-1)*132}px)`}],
+    {duration:matchMedia('(prefers-reduced-motion:reduce)').matches?0:2500,easing:'cubic-bezier(.12,.7,.15,1)',fill:'forwards'});
+  return el('div',{className:'reel',ariaHidden:'true'},strip);
+}
+function options(label){
+  const rare=el('input',{type:'checkbox',id:'noRare',checked:!game.rare,onchange(){game.rare=!this.checked;saveGame()}});
+  const time=el('select',{id:'time',onchange(){game.time=+this.value;saveGame()}},...TIMES.map(([v,t])=>el('option',{value:v,textContent:t,selected:v===game.time})));
+  return el('div',{className:'opts'},el('button',{className:'main',id:'go',textContent:label,onclick:play}),
+    el('label',{},'Temps',time),el('label',{},rare,'Sans les lettres rares ('+[...RARE].join(', ')+')'));
+}
+function result(r){
+  const c=catOf(r.name),L=game.letter,out=[];
+  const say=(cls,t)=>out.push(el('p',{},...(r.text?[r.text+' ']:[]),el('span',{className:cls,textContent:t})));
+  const btn=(t,go)=>out.push(el('button',{textContent:t,onclick(){go();saveGame();draw()}}));
+  if(r.why==='exact')say('good','✓');
+  else if(r.why==='near'&&r.ok){say('good','✓ '+r.word);btn('Refuser',()=>r.ok=false)}
+  else if(r.why==='added'){say('good','✓ ajouté à la Liste');btn('Annuler',()=>{if(c)c.more=(c.more||[]).filter(w=>w!==r.word);save();Object.assign(r,{ok:false,why:'unknown',word:''})})}
+  else if(r.why==='empty')say('bad','✗ Pas de réponse');
+  else if(r.why==='letter')say('bad','✗ Ne commence pas par '+L);
+  else{
+    say('bad',r.why==='near'?'✗ Refusé':'✗ Pas dans tes listes');
+    if(c)btn("C'est juste, l'ajouter à la Liste",()=>{
+      const f=starts(r.text,L)[0],w=f[0].toUpperCase()+f.slice(1);
+      if(!all(c).some(o=>norm(o)===norm(w)))(c.more||(c.more=[])).push(w);
+      save();Object.assign(r,{ok:true,why:'added',word:w});
+    });
+  }
+  const other=c?all(c).filter(w=>w!==r.word&&starts(w,L).length):[];
+  if(other.length)out.push(el('p',{className:'soft',textContent:(r.ok?'Aussi : ':'Possible : ')+other.slice(0,8).join(', ')+(other.length>8?'…':'')}));
+  return el('section',{className:'row'},el('h3',{textContent:r.name}),el('div',{className:'res'},...out));
+}
+function gameView(){
+  const side=(big,small)=>el('div',{},big,el('div',{className:'soft',textContent:small}));
+  const big=(t,id='')=>el('div',{className:'big',id,textContent:t});
+  const stage=info=>el('div',{className:'stage'},reel(),info);
+  if(!data.length)return[el('p',{textContent:'Ajoute d’abord une catégorie, dans un autre onglet.'})];
+  if(game.phase==='idle')return[stage(side(big('Prêt ?'),'Une lettre au hasard, une réponse par catégorie. La correction se fait avec tes listes.')),options('Tirer une lettre')];
+  if(game.phase==='spin')return[stage(side(big('Tirage…'),''))];
+  if(game.phase==='play')return[
+    stage(side(big(game.end?'':'Lettre '+game.letter,'clock'),game.end?'Trouve une réponse par catégorie en '+game.letter:'Prends ton temps')),
+    ...game.rows.map((r,i)=>el('section',{className:'row'},el('h3',{textContent:r.name}),el('input',{className:'one',value:r.text,autocomplete:'off',spellcheck:false,ariaLabel:r.name,
+      oninput(){r.text=this.value;saveGame()},
+      onkeydown(e){if(e.key==='Enter'&&!e.isComposing){const f=$('list').querySelectorAll('.one')[i+1];(f||$('stop')).focus();e.preventDefault()}}}))),
+    el('div',{className:'opts'},el('button',{className:'main',id:'stop',textContent:'Corriger',onclick:finish}))];
+  const n=game.rows.filter(r=>r.ok).length;
+  return[stage(side(big(`${n} / ${game.rows.length}`),n===game.rows.length?'Sans faute, bravo !':n>1?'bonnes réponses':'bonne réponse')),options('Rejouer'),...game.rows.map(result)];
+}
+
 const here=ws=>ws.filter(w=>letter(w)===cur);
 function info(){
-  if(mode==='C')return $('info').textContent=data[cat]?`${data[cat].words.length} / 26 lettres remplies`:'Ajoutez une catégorie ci-dessous';
+  if(mode==='C')return $('info').textContent=data[cat]?`${data[cat].words.length} / 26 lettres remplies`:'Ajoute une catégorie ci-dessous';
   const used=new Set(data.flatMap(c=>(mode==='T'?all(c):c.words).map(letter)));
   for(const b of $('pick').children)b.className=used.has(b.textContent)?'has':'';
   const n=data.map(c=>here(mode==='T'?all(c):c.words).length);
-  $('info').textContent=!data.length?'Ajoutez une catégorie ci-dessous':mode==='T'?plural(n.reduce((a,b)=>a+b,0)):`${n.filter(Boolean).length} / ${data.length} catégories remplies`;
+  $('info').textContent=!data.length?'Ajoute une catégorie ci-dessous':mode==='T'?plural(n.reduce((a,b)=>a+b,0)):`${n.filter(Boolean).length} / ${data.length} catégories remplies`;
 }
 
 function draw(){
   const q=norm($('q').value), list=$('list'), pick=$('pick'), find=!!q;
   cat=Math.max(0,Math.min(cat,data.length-1));
-  $('byL').ariaPressed=mode==='L';$('byC').ariaPressed=mode==='C';$('byT').ariaPressed=mode==='T';
-  pick.hidden=find;pick.className=mode==='C'?'cats':'';
+  $('byL').ariaPressed=mode==='L';$('byC').ariaPressed=mode==='C';$('byT').ariaPressed=mode==='T';$('byG').ariaPressed=mode==='G';
+  for(const id of['head','manage','q'])$(id).hidden=mode==='G';
+  pick.hidden=find||mode==='G';pick.className=mode==='C'?'cats':'';
   $('title').className=find||mode==='C'?'name':'';
   const btn=(text,on,has,go)=>{const b=el('button',{textContent:text,className:has?'has':'',onclick(){go();draw();$('pick').querySelector('[aria-current=true]')?.focus()}});if(on)b.setAttribute('aria-current','true');return b};
+  if(mode==='G'){list.replaceChildren(...gameView());return tick()}
   if(find){
     const hits=data.map(c=>[c,all(c).filter(w=>norm(w).includes(q))]).filter(h=>h[1].length);
     const n=hits.reduce((s,h)=>s+h[1].length,0);
@@ -218,9 +364,10 @@ function draw(){
 $('byL').onclick=()=>{mode='L';$('q').value='';draw()};
 $('byC').onclick=()=>{mode='C';$('q').value='';draw()};
 $('byT').onclick=()=>{mode='T';$('q').value='';draw()};
+$('byG').onclick=()=>{mode='G';$('q').value='';draw()};
 $('q').oninput=draw;
 // Page fermée ou rechargée en pleine frappe.
-addEventListener('pagehide',()=>{if(document.activeElement?.matches('.add,.one'))document.activeElement.onblur()});
+addEventListener('pagehide',()=>{if(document.activeElement?.matches('.add,.one'))document.activeElement.onblur?.()});
 $('newCat').onkeydown=e=>{
   if(e.key!=='Enter'||e.isComposing)return;
   const name=clean(e.target.value);if(!name)return;
@@ -243,7 +390,7 @@ $('file').onchange=async e=>{
   e.target.value='';
 };
 // Deux onglets ouverts restent à jour, sans s'écraser l'un l'autre.
-addEventListener('storage',e=>{if(e.key===KEY){data=load();draw()}});
+addEventListener('storage',e=>{if(e.key===KEY){data=load();if(mode!=='G')draw()}});
 draw();
 }
 </script>
