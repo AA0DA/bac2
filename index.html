@@ -44,8 +44,9 @@ h2.name{font-size:36px}
 .add{flex:1 1 150px;max-width:300px}
 .none{color:var(--soft);line-height:44px}
 .zone{display:contents}
-.line{margin:0;padding:10px 0;flex:1 0 100%;line-height:1.7;overflow-wrap:anywhere}
-.line .x{min-height:28px;padding:0 6px;color:var(--soft)}
+.line{list-style:none;margin:0;padding:10px 0;flex:1 0 100%;columns:4 135px;column-gap:20px}
+.line li{break-inside:avoid;padding:3px 0 3px 12px;text-indent:-12px;line-height:1.4;overflow-wrap:anywhere}
+.line .x{min-height:0;padding:0 8px;text-indent:0;line-height:1.4;color:var(--soft)}
 #bulk{display:block;width:100%;margin:12px 0 20px}
 #manage{border-top:1px solid var(--line);margin:28px 0 100px;padding-top:12px}
 summary{cursor:pointer;color:var(--soft);line-height:44px}
@@ -173,12 +174,12 @@ function addRow(c,i,build){
   zone.append(...build());
   return el('section',{className:'row'},el('h3',{textContent:c.name}),el('div',{className:'words'},zone,addBox(c,i,refresh)));
 }
-// « Amazon -- Apple -- Asus ». Seuls les ajouts faits dans la liste ont une croix.
+// Liste en colonnes, à lire de haut en bas. Seuls les ajouts faits dans la liste ont une croix.
 function line(c,words){
   if(!words.length)return[];
   const mine=new Set(c.more||[]);
-  return[el('p',{className:'line'},...words.flatMap((w,i)=>[i?' -- ':'',w,...(mine.has(w)?[el('button',{className:'x',textContent:'×',ariaLabel:'Supprimer '+w,onclick(){
-    const old=JSON.stringify(data);c.more=c.more.filter(o=>o!==w);if(save())toast(`« ${w} » supprimé`,old);draw()}})]:[])]))];
+  return[el('ul',{className:'line'},...words.map(w=>el('li',{},w,...(mine.has(w)?[el('button',{className:'x',textContent:'×',ariaLabel:'Supprimer '+w,onclick(){
+    const old=JSON.stringify(data);c.more=c.more.filter(o=>o!==w);if(save())toast(`« ${w} » supprimé`,old);draw()}})]:[]))))];
 }
 const here=ws=>ws.filter(w=>letter(w)===cur);
 function info(){
