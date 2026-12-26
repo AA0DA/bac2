@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mon baccalauréat</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c8102e'/><text x='16' y='23' font-family='sans-serif' font-weight='700' font-size='20' text-anchor='middle' fill='white'>B</text></svg>">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16171b);--ink:light-dark(#17181c,#f1f1ef);--soft:light-dark(#62646c,#a5a7af);--line:light-dark(#e3e4e8,#303238);--fill:light-dark(#f3f3f5,#24262b);--red:light-dark(#c8102e,#ff6b7d);--on:light-dark(#fff,#16171b)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main,header{max-width:860px;margin:auto;padding:0 20px}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding-top:20px}
+h1{font-size:20px;margin:0 auto 0 0}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;border-radius:8px;cursor:pointer;min-height:44px;padding:0 12px}
+button:hover{background:var(--fill)}
+:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+input{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;height:44px;padding:0 2px}
+input::placeholder{color:var(--soft);opacity:1}
+#q{width:190px}
+.tabs button{color:var(--soft)}
+.tabs [aria-pressed=true]{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:8px}
+#pick{display:grid;grid-template-columns:repeat(13,1fr);gap:4px;margin:20px 0 28px}
+#pick.cats{display:flex;flex-wrap:wrap}
+#pick button{padding:0;color:var(--soft)}
+#pick.cats button{padding:0 14px}
+#pick .has{color:var(--ink);font-weight:600}
+#pick [aria-current=true]{background:var(--red);color:var(--on)}
+#head{display:flex;align-items:baseline;gap:16px;margin-bottom:8px}
+h2{font-size:64px;line-height:1.05;margin:0;color:var(--red);overflow-wrap:anywhere}
+h2.name{font-size:36px}
+#info{color:var(--soft)}
+.row{display:grid;grid-template-columns:170px 1fr;gap:4px 20px;border-top:1px solid var(--line);padding:12px 0}
+.row h3{font-size:16px;margin:0;line-height:44px;overflow-wrap:anywhere}
+.words{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.word{display:inline-flex;background:var(--fill);border-radius:8px;max-width:100%}
+.word button{overflow-wrap:anywhere;text-align:left}
+.word .x{color:var(--soft);padding:0 12px 0 4px;flex:none}
+.word .x:hover{color:var(--red)}
+.word input{width:180px;padding:0 12px}
+.add{flex:1 1 150px;max-width:300px}
+.none{color:var(--soft);line-height:44px}
+#bulk{display:block;width:100%;margin:12px 0 20px}
+#manage{border-top:1px solid var(--line);margin:28px 0 100px;padding-top:12px}
+summary{cursor:pointer;color:var(--soft);line-height:44px}
+.cat{display:flex;gap:4px;max-width:520px}.cat input{flex:1}
+.save{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.save button{border:1px solid var(--line)}
+#manage p{color:var(--soft);max-width:60ch}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--bg);border-radius:10px;padding:2px 8px 2px 16px;min-height:48px;width:max-content;max-width:calc(100vw - 32px)}
+#toast button{font-weight:600;text-decoration:underline}
+#toast button:hover{background:none}
+@media(max-width:600px){#pick{grid-template-columns:repeat(7,1fr)}.row{grid-template-columns:1fr}.row.l{grid-template-columns:32px 1fr}.row h3{line-height:1.5}.row.l h3{line-height:44px}#q{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mon baccalauréat</h1>
+  <div class="tabs">
+    <button id="byL">Par lettre</button><button id="byC">Par catégorie</button>
+  </div>
+  <input id="q" type="search" placeholder="Rechercher" aria-label="Rechercher une réponse">
+</header>
+<main>
+  <nav id="pick" aria-label="Choix"></nav>
+  <div id="head"><h2 id="title"></h2><span id="info"></span></div>
+  <input id="bulk" autocomplete="off" aria-label="Ajouter des réponses" placeholder="Ajouter : réponse, réponse, réponse">
+  <div id="list"></div>
+  <details id="manage">
+    <summary>Catégories et sauvegarde</summary>
+    <div id="cats"></div>
+    <div class="cat"><input id="newCat" placeholder="Nouvelle catégorie" aria-label="Nouvelle catégorie"></div>
+    <div class="save"><button id="exp">Télécharger une sauvegarde</button><button id="imp">Charger une sauvegarde</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+    <p>Vos réponses sont enregistrées dans ce navigateur, sur cet appareil. La sauvegarde sert à les conserver ou à les transférer ailleurs. En charger une ajoute ses réponses aux vôtres.</p>
+  </details>
+</main>
+<div id="toast" role="status" hidden><span></span><button>Annuler</button></div>
+<script>
+{
+const KEY='bac', $=id=>document.getElementById(id), AZ=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+const START=['Prénom','Pays','Ville','Animal','Fruit ou légume','Métier','Objet','Marque'];
+// Forme sans accents ni majuscules, pour comparer et trouver la première lettre.
+const norm=s=>s.replace(/œ/gi,'oe').replace(/æ/gi,'ae').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const letter=s=>(norm(s).match(/[a-z]/)||[''])[0].toUpperCase();
+const sort=a=>a.sort((x,y)=>x.localeCompare(y,'fr'));
+const clean=s=>s.trim().replace(/\s+/g,' ');
+const plural=n=>n+(n>1?' réponses':' réponse');
+const valid=d=>Array.isArray(d)&&d.every(c=>c&&typeof c.name==='string'&&Array.isArray(c.words)&&c.words.every(w=>typeof w==='string'));
+
+const load=()=>{
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(valid(d))return d}catch{}
+  return START.map(name=>({name,words:[]}));
+};
+let data=load(), mode='L', cur='A', cat=0, timer;
+
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(data));return true}
+  catch{toast('Enregistrement impossible dans ce navigateur');return false}
+}
+function toast(msg,undo){
+  const t=$('toast');clearTimeout(timer);
+  t.firstChild.textContent=msg;t.lastChild.hidden=!undo;
+  t.lastChild.onclick=()=>{data=JSON.parse(undo);save();t.hidden=true;draw()};
+  t.hidden=false;timer=setTimeout(()=>t.hidden=true,undo?8000:4000);
+}
+// Ajoute des mots à une catégorie, sans doublon. Renvoie les mots ajoutés.
+function insert(c,words){
+  const seen=new Set(c.words.map(norm)),added=[];
+  for(const w of words.map(clean))if(letter(w)&&!seen.has(norm(w))){seen.add(norm(w));c.words.push(w);added.push(w)}
+  sort(c.words);return added;
+}
+function add(c,text){
+  const words=text.split(/[,;\n]/).map(clean).filter(Boolean);if(!words.length)return;
+  const added=insert(c,words);
+  if(!save())return;
+  draw();
+  const away=mode==='L'&&!$('q').value?added.filter(w=>letter(w)!==cur):[];
+  if(!added.length)toast(words.some(letter)?'Déjà dans la liste':'Une réponse doit contenir une lettre');
+  else if(away.length)toast(away.length>1?away.length+' réponses rangées à leur propre lettre':`« ${away[0]} » rangé à la lettre ${letter(away[0])}`);
+}
+function addBox(c,i){
+  return el('input',{className:'add',id:'add'+i,placeholder:'Ajouter',autocomplete:'off',ariaLabel:'Ajouter dans '+c.name,
+    onkeydown(e){if(e.key==='Enter'&&!e.isComposing){add(c,this.value);$('add'+i)?.focus()}}});
+}
+function word(c,w){
+  const box=el('span',{className:'word'});
+  const edit=()=>{
+    let done=false;
+    const finish=ok=>{
+      if(done)return;done=true;
+      const v=clean(inp.value);
+      if(ok&&v!==w&&letter(v)){
+        if(c.words.some(o=>o!==w&&norm(o)===norm(v)))toast('Déjà dans la liste');
+        else{const old=JSON.stringify(data);c.words[c.words.indexOf(w)]=v;sort(c.words);if(save())toast('Réponse modifiée',old)}
+      }
+      draw();
+    };
+    const inp=el('input',{value:w,ariaLabel:'Modifier '+w,onblur:()=>finish(true),
+      onkeydown(e){if(e.key==='Enter'&&!e.isComposing)finish(true);if(e.key==='Escape')finish(false)}});
+    box.replaceChildren(inp);inp.focus();
+  };
+  box.append(el('button',{textContent:w,title:'Modifier',onclick:edit}),
+    el('button',{className:'x',textContent:'×',ariaLabel:'Supprimer '+w,onclick(){
+      const old=JSON.stringify(data);c.words.splice(c.words.indexOf(w),1);if(save())toast(`« ${w} » supprimé`,old);draw()}}));
+  return box;
+}
+const row=(name,c,words,extra,cls='')=>el('section',{className:'row '+cls},el('h3',{textContent:name}),
+  el('div',{className:'words'},...words.map(w=>word(c,w)),...(extra?[extra]:[])));
+
+function draw(){
+  const q=norm($('q').value), list=$('list'), pick=$('pick'), find=!!q;
+  cat=Math.max(0,Math.min(cat,data.length-1));
+  $('byL').ariaPressed=mode==='L';$('byC').ariaPressed=mode==='C';
+  pick.hidden=find;pick.className=mode==='C'?'cats':'';
+  $('bulk').hidden=find||mode==='L'||!data.length;
+  $('title').className=find||mode==='C'?'name':'';
+  const btn=(text,on,has,go)=>{const b=el('button',{textContent:text,className:has?'has':'',onclick(){go();draw();$('pick').querySelector('[aria-current=true]')?.focus()}});if(on)b.setAttribute('aria-current','true');return b};
+  if(find){
+    const hits=data.map(c=>[c,c.words.filter(w=>norm(w).includes(q))]).filter(h=>h[1].length);
+    const n=hits.reduce((s,h)=>s+h[1].length,0);
+    $('title').textContent='Recherche';$('info').textContent=n?plural(n):'Aucune réponse trouvée';
+    list.replaceChildren(...hits.map(([c,ws])=>row(c.name,c,ws)));
+  }else if(mode==='L'){
+    const used=new Set(data.flatMap(c=>c.words.map(letter)));
+    pick.replaceChildren(...AZ.map(l=>btn(l,l===cur,used.has(l),()=>cur=l)));
+    const rows=data.map(c=>c.words.filter(w=>letter(w)===cur)), full=rows.filter(r=>r.length).length;
+    $('title').textContent=cur;
+    $('info').textContent=data.length?`${full} / ${data.length} catégories remplies`:'Ajoutez une catégorie ci-dessous';
+    list.replaceChildren(...data.map((c,i)=>row(c.name,c,rows[i],addBox(c,i))));
+  }else{
+    pick.replaceChildren(...data.map((c,i)=>btn(c.name,i===cat,c.words.length,()=>{cat=i;$('bulk').value=''})));
+    const c=data[cat];
+    $('title').textContent=c?c.name:'';
+    $('info').textContent=c?plural(c.words.length):'Ajoutez une catégorie ci-dessous';
+    list.replaceChildren(...(c?AZ.map(l=>{const ws=c.words.filter(w=>letter(w)===l);
+      return row(l,c,ws,ws.length?null:el('span',{className:'none',textContent:'–'}),'l')}):[]));
+  }
+  $('cats').replaceChildren(...data.map((c,i)=>el('div',{className:'cat'},
+    el('input',{value:c.name,ariaLabel:'Nom de la catégorie '+c.name,onchange(){
+      const v=clean(this.value);
+      if(v&&!data.some(o=>o!==c&&norm(o.name)===norm(v))){c.name=v;save()}else toast(v?'Cette catégorie existe déjà':'Il faut un nom');
+      draw()}}),
+    el('button',{textContent:'↑',ariaLabel:'Monter '+c.name,disabled:!i,onclick(){data.splice(i-1,0,data.splice(i,1)[0]);save();draw()}}),
+    el('button',{textContent:'Supprimer',onclick(){const old=JSON.stringify(data);data.splice(i,1);if(save())toast(`« ${c.name} » supprimé`,old);draw()}}))));
+}
+
+$('byL').onclick=()=>{mode='L';$('q').value='';draw()};
+$('byC').onclick=()=>{mode='C';$('q').value='';draw()};
+$('q').oninput=draw;
+$('bulk').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){add(data[cat],e.target.value);e.target.value=''}};
+$('newCat').onkeydown=e=>{
+  if(e.key!=='Enter'||e.isComposing)return;
+  const name=clean(e.target.value);if(!name)return;
+  if(data.some(c=>norm(c.name)===norm(name)))return toast('Cette catégorie existe déjà');
+  data.push({name,words:[]});e.target.value='';save();draw();
+};
+$('exp').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  el('a',{href:url,download:'baccalaureat.json'}).click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());if(!valid(d))throw 0;
+    const old=JSON.stringify(data);let n=0;
+    for(const s of d){let c=data.find(o=>norm(o.name)===norm(s.name));if(!c)data.push(c={name:clean(s.name),words:[]});n+=insert(c,s.words).length}
+    if(save())toast(plural(n)+(n>1?' ajoutées':' ajoutée'),old);draw();
+  }catch{toast("Ce fichier n'est pas une sauvegarde valide")}
+  e.target.value='';
+};
+// Deux onglets ouverts restent à jour, sans s'écraser l'un l'autre.
+addEventListener('storage',e=>{if(e.key===KEY){data=load();draw()}});
+draw();
+}
+</script>
+</body>
+</html>
