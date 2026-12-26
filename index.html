@@ -36,18 +36,12 @@ h2.name{font-size:36px}
 .row{display:grid;grid-template-columns:170px 1fr;gap:4px 20px;border-top:1px solid var(--line);padding:12px 0}
 .row h3{font-size:16px;margin:0;line-height:44px;overflow-wrap:anywhere}
 .words{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.word{display:inline-flex;background:var(--fill);border-radius:8px;max-width:100%}
-.word button{overflow-wrap:anywhere;text-align:left}
-.word .x{color:var(--soft);padding:0 12px 0 4px;flex:none}
-.word .x:hover{color:var(--red)}
-.word input{width:180px;padding:0 12px}
 .add{flex:1 1 150px;max-width:300px}
-.none{color:var(--soft);line-height:44px}
+.one{width:100%;max-width:420px}
 .zone{display:contents}
 .line{list-style:none;margin:0;padding:10px 0;flex:1 0 100%;columns:4 135px;column-gap:20px}
 .line li{break-inside:avoid;padding:3px 0 3px 12px;text-indent:-12px;line-height:1.4;overflow-wrap:anywhere}
 .line .x{min-height:0;padding:0 8px;text-indent:0;line-height:1.4;color:var(--soft)}
-#bulk{display:block;width:100%;margin:12px 0 20px}
 #manage{border-top:1px solid var(--line);margin:28px 0 100px;padding-top:12px}
 summary{cursor:pointer;color:var(--soft);line-height:44px}
 .cat{display:flex;gap:4px;max-width:520px}.cat input{flex:1}
@@ -71,7 +65,6 @@ summary{cursor:pointer;color:var(--soft);line-height:44px}
 <main>
   <nav id="pick" aria-label="Choix"></nav>
   <div id="head"><h2 id="title"></h2><span id="info"></span></div>
-  <input id="bulk" autocomplete="off" aria-label="Ajouter des réponses" placeholder="Ajouter : réponse, réponse, réponse">
   <div id="list"></div>
   <details id="manage">
     <summary>Catégories et sauvegarde</summary>
@@ -94,11 +87,20 @@ const clean=s=>s.trim().replace(/\s+/g,' ');
 const plural=n=>n+(n>1?' réponses':' réponse');
 const texts=a=>Array.isArray(a)&&a.every(w=>typeof w==='string');
 const valid=d=>Array.isArray(d)&&d.every(c=>c&&typeof c.name==='string'&&texts(c.words)&&(!c.more||texts(c.more)));
+const slot=(c,l)=>c.words.find(w=>letter(w)===l)||'';
+// Par lettre et Par catégorie : une seule réponse par lettre (words). Si la place est prise, le mot va dans la Liste (more).
+function put(c,w){
+  w=clean(w);const l=letter(w);if(!l)return'';
+  if(!slot(c,l)){c.words.push(w);return'slot'}
+  if(all(c).some(o=>norm(o)===norm(w)))return'';
+  (c.more||(c.more=[])).push(w);return'list';
+}
+const single=c=>{const ws=c.words;c.words=[];for(const w of ws)put(c,w);return c};
 // Tout ce que montre l'onglet Liste : réponses des autres onglets (words) et ajouts faits dans la liste (more).
 const all=c=>{const seen=new Set();return sort([...c.words,...(c.more||[])].filter(w=>!seen.has(norm(w))&&seen.add(norm(w))))};
 
 const load=()=>{
-  try{const d=JSON.parse(localStorage.getItem(KEY));if(valid(d))return d}catch{}
+  try{const d=JSON.parse(localStorage.getItem(KEY));if(valid(d))return d.map(single)}catch{}
   return START.map(name=>({name,words:[]}));
 };
 let data=load(), mode='L', cur='A', cat=0, timer;
@@ -115,18 +117,14 @@ function toast(msg,undo){
   t.lastChild.onclick=()=>{data=JSON.parse(undo);save();t.hidden=true;draw()};
   t.hidden=false;timer=setTimeout(()=>t.hidden=true,undo?8000:4000);
 }
-// Ajoute des mots à une catégorie, sans doublon. Renvoie les mots ajoutés.
-function insert(c,words,k='words'){
-  const seen=new Set((k==='more'?all(c):c.words).map(norm)),added=[],to=c[k]||(c[k]=[]);
-  for(const w of words.map(clean))if(letter(w)&&!seen.has(norm(w))){seen.add(norm(w));to.push(w);added.push(w)}
-  sort(to);return added;
-}
+// Ajoute des mots à la Liste, sans doublon.
 function add(c,text){
-  const words=text.split(/[,;\n]|--/).map(clean).filter(Boolean);if(!words.length)return;
-  const added=insert(c,words,mode==='T'?'more':'words');
+  const words=text.split(/[,;\n]|--/).map(clean).filter(letter), seen=new Set(all(c).map(norm)), added=[];
+  for(const w of words)if(!seen.has(norm(w))){seen.add(norm(w));added.push(w)}
+  c.more=[...(c.more||[]),...added];
   if(!save())return;
-  const away=mode!=='C'?added.filter(w=>letter(w)!==cur):[];
-  if(!added.length)toast(words.some(letter)?'Déjà dans la liste':'Une réponse doit contenir une lettre');
+  const away=added.filter(w=>letter(w)!==cur);
+  if(!added.length)toast(words.length?'Déjà dans la liste':'Une réponse doit contenir une lettre');
   else if(away.length)toast(away.length>1?away.length+' réponses rangées à leur propre lettre':`« ${away[0]} » rangé à la lettre ${letter(away[0])}`);
 }
 // Enregistre avec Entrée, mais aussi dès qu'on quitte le champ : rien de ce qui est écrit ne se perd.
@@ -140,30 +138,29 @@ function addBox(c,i,refresh){
   return el('input',{className:'add',id:'add'+i,placeholder:'Ajouter',autocomplete:'off',ariaLabel:'Ajouter dans '+c.name,
     onblur:go,onkeydown(e){if(e.key==='Enter'&&!e.isComposing)go.call(this)}});
 }
-function word(c,w){
-  const box=el('span',{className:'word'});
-  const edit=()=>{
-    let done=false;
-    const finish=(ok,left)=>{
-      if(done)return;done=true;
-      const v=clean(inp.value);
-      if(ok&&v!==w&&letter(v)){
-        if(c.words.some(o=>o!==w&&norm(o)===norm(v)))toast('Déjà dans la liste');
-        else{const old=JSON.stringify(data);c.words[c.words.indexOf(w)]=v;sort(c.words);if(save())toast('Réponse modifiée',old)}
-      }
-      if(left)box.replaceWith(word(c,c.words.includes(v)?v:w));else draw();
-    };
-    const inp=el('input',{value:w,ariaLabel:'Modifier '+w,onblur:()=>finish(true,true),
-      onkeydown(e){if(e.key==='Enter'&&!e.isComposing)finish(true);if(e.key==='Escape')finish(false)}});
-    box.replaceChildren(inp);inp.focus();
+// Champ qui contient directement la réponse : on l'écrit, on la corrige, on l'efface.
+function field(name,c,l,cls=''){
+  const store=()=>{
+    const was=slot(c,l),v=clean(input.value);
+    if(v===was)return;
+    if(v&&!letter(v)){input.value=was;return toast('Une réponse doit contenir une lettre')}
+    const old=JSON.stringify(data);let msg=v?'Réponse modifiée':`« ${was} » supprimé`,undo=was&&old;
+    if(!v||letter(v)===l){c.words=c.words.filter(w=>w!==was);if(v)c.words.push(v)}
+    else{
+      const L=letter(v),to=put(c,v);undo=to&&old;
+      msg=to==='slot'?`« ${v} » rangé à la lettre ${L}`:to?`${L} a déjà une réponse : « ${v} » est dans la Liste`:`« ${v} » existe déjà à la lettre ${L}`;
+    }
+    if(save()&&(undo||msg.includes('existe')))toast(msg,undo);
+    for(const i of $('list').querySelectorAll('.one'))i.sync();
+    info();
   };
-  box.append(el('button',{textContent:w,title:'Modifier',onclick:edit}),
-    el('button',{className:'x',textContent:'×',ariaLabel:'Supprimer '+w,onclick(){
-      const old=JSON.stringify(data);c.words.splice(c.words.indexOf(w),1);if(save())toast(`« ${w} » supprimé`,old);draw()}}));
-  return box;
+  const input=el('input',{className:'one',autocomplete:'off',ariaLabel:`${c.name}, lettre ${l}`,onblur:store,onkeydown(e){
+    if(e.isComposing)return;
+    if(e.key==='Escape')this.sync();
+    if(e.key==='Enter'){const all=[...$('list').querySelectorAll('.one')],next=all[all.indexOf(this)+1];next?next.focus():this.blur()}}});
+  input.sync=()=>input.value=slot(c,l);input.sync();
+  return el('section',{className:'row '+cls},el('h3',{textContent:name}),input);
 }
-const row=(name,c,words,extra,cls='')=>el('section',{className:'row '+cls},el('h3',{textContent:name}),
-  el('div',{className:'words'},...words.map(w=>word(c,w)),...(extra?[extra]:[])));
 // Une ligne avec son champ d'ajout ; build() renvoie ce qui s'affiche avant le champ.
 function addRow(c,i,build){
   const zone=el('span',{className:'zone'}),refresh=()=>{zone.replaceChildren(...build());info()};
@@ -173,21 +170,17 @@ function addRow(c,i,build){
 // Liste en colonnes, à lire de haut en bas. Seuls les ajouts faits dans la liste ont une croix.
 function line(c,words){
   if(!words.length)return[];
-  const mine=new Set(c.more||[]);
+  const mine=new Set((c.more||[]).filter(w=>!c.words.some(o=>norm(o)===norm(w))));
   return[el('ul',{className:'line'},...words.map(w=>el('li',{},w,...(mine.has(w)?[el('button',{className:'x',textContent:'×',ariaLabel:'Supprimer '+w,onclick(){
     const old=JSON.stringify(data);c.more=c.more.filter(o=>o!==w);if(save())toast(`« ${w} » supprimé`,old);draw()}})]:[]))))];
 }
 const here=ws=>ws.filter(w=>letter(w)===cur);
 function info(){
-  if(mode==='C')return $('info').textContent=data[cat]?plural(data[cat].words.length):'Ajoutez une catégorie ci-dessous';
+  if(mode==='C')return $('info').textContent=data[cat]?`${data[cat].words.length} / 26 lettres remplies`:'Ajoutez une catégorie ci-dessous';
+  const used=new Set(data.flatMap(c=>(mode==='T'?all(c):c.words).map(letter)));
+  for(const b of $('pick').children)b.className=used.has(b.textContent)?'has':'';
   const n=data.map(c=>here(mode==='T'?all(c):c.words).length);
   $('info').textContent=!data.length?'Ajoutez une catégorie ci-dessous':mode==='T'?plural(n.reduce((a,b)=>a+b,0)):`${n.filter(Boolean).length} / ${data.length} catégories remplies`;
-}
-function catRows(){
-  const c=data[cat];
-  $('list').replaceChildren(...(c?AZ.map(l=>{const ws=c.words.filter(w=>letter(w)===l);
-    return row(l,c,ws,ws.length?null:el('span',{className:'none',textContent:'–'}),'l')}):[]));
-  info();
 }
 
 function draw(){
@@ -195,24 +188,23 @@ function draw(){
   cat=Math.max(0,Math.min(cat,data.length-1));
   $('byL').ariaPressed=mode==='L';$('byC').ariaPressed=mode==='C';$('byT').ariaPressed=mode==='T';
   pick.hidden=find;pick.className=mode==='C'?'cats':'';
-  $('bulk').hidden=find||mode!=='C'||!data.length;
   $('title').className=find||mode==='C'?'name':'';
   const btn=(text,on,has,go)=>{const b=el('button',{textContent:text,className:has?'has':'',onclick(){go();draw();$('pick').querySelector('[aria-current=true]')?.focus()}});if(on)b.setAttribute('aria-current','true');return b};
   if(find){
-    const hits=data.map(c=>[c,(mode==='T'?all(c):c.words).filter(w=>norm(w).includes(q))]).filter(h=>h[1].length);
+    const hits=data.map(c=>[c,all(c).filter(w=>norm(w).includes(q))]).filter(h=>h[1].length);
     const n=hits.reduce((s,h)=>s+h[1].length,0);
     $('title').textContent='Recherche';$('info').textContent=n?plural(n):'Aucune réponse trouvée';
-    list.replaceChildren(...hits.map(([c,ws])=>mode==='T'?el('section',{className:'row'},el('h3',{textContent:c.name}),el('div',{className:'words'},...line(c,ws))):row(c.name,c,ws)));
+    list.replaceChildren(...hits.map(([c,ws])=>el('section',{className:'row'},el('h3',{textContent:c.name}),el('div',{className:'words'},...line(c,ws)))));
   }else if(mode!=='C'){
-    const list=mode==='T', used=new Set(data.flatMap(c=>(list?all(c):c.words).map(letter)));
-    pick.replaceChildren(...AZ.map(l=>btn(l,l===cur,used.has(l),()=>cur=l)));
+    pick.replaceChildren(...AZ.map(l=>btn(l,l===cur,false,()=>cur=l)));
     $('title').textContent=cur;
-    $('list').replaceChildren(...data.map((c,i)=>addRow(c,i,()=>list?line(c,here(all(c))):here(c.words).map(w=>word(c,w)))));
+    list.replaceChildren(...data.map((c,i)=>mode==='T'?addRow(c,i,()=>line(c,here(all(c)))):field(c.name,c,cur)));
     info();
   }else{
     pick.replaceChildren(...data.map((c,i)=>btn(c.name,i===cat,c.words.length,()=>cat=i)));
     $('title').textContent=data[cat]?data[cat].name:'';
-    catRows();
+    list.replaceChildren(...(data[cat]?AZ.map(l=>field(l,data[cat],l,'l')):[]));
+    info();
   }
   $('cats').replaceChildren(...data.map((c,i)=>el('div',{className:'cat'},
     el('input',{value:c.name,ariaLabel:'Nom de la catégorie '+c.name,onchange(){
@@ -227,11 +219,8 @@ $('byL').onclick=()=>{mode='L';$('q').value='';draw()};
 $('byC').onclick=()=>{mode='C';$('q').value='';draw()};
 $('byT').onclick=()=>{mode='T';$('q').value='';draw()};
 $('q').oninput=draw;
-const bulk=()=>commit($('bulk'),data[cat],catRows);
-$('bulk').onblur=bulk;
-$('bulk').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)bulk()};
 // Page fermée ou rechargée en pleine frappe.
-addEventListener('pagehide',()=>{if(document.activeElement?.matches('.add,#bulk'))document.activeElement.onblur()});
+addEventListener('pagehide',()=>{if(document.activeElement?.matches('.add,.one'))document.activeElement.onblur()});
 $('newCat').onkeydown=e=>{
   if(e.key!=='Enter'||e.isComposing)return;
   const name=clean(e.target.value);if(!name)return;
@@ -248,7 +237,7 @@ $('file').onchange=async e=>{
   try{
     const d=JSON.parse(await f.text());if(!valid(d))throw 0;
     const old=JSON.stringify(data);let n=0;
-    for(const s of d){let c=data.find(o=>norm(o.name)===norm(s.name));if(!c)data.push(c={name:clean(s.name),words:[]});n+=insert(c,s.words).length+insert(c,s.more||[],'more').length}
+    for(const s of d){let c=data.find(o=>norm(o.name)===norm(s.name));if(!c)data.push(c={name:clean(s.name),words:[]});for(const w of s.words)if(put(c,w))n++;const seen=new Set(all(c).map(norm));for(const w of s.more||[])if(letter(w)&&!seen.has(norm(w))){seen.add(norm(w));(c.more||(c.more=[])).push(clean(w));n++}}
     if(save())toast(plural(n)+(n>1?' ajoutées':' ajoutée'),old);draw();
   }catch{toast("Ce fichier n'est pas une sauvegarde valide")}
   e.target.value='';
